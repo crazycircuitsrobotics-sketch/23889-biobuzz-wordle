@@ -1,0 +1,986 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>BIOBUZZ Wordle</title>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root{
+        --bg:#fdf6e3; --bg2:#f7ead0; --panel:#fffdf6; --ink:#2b2118; --muted:#7a6a55;
+        --line:#e3d3ae; --tile-line:#cbb98d; --key:#eadfc4; --key-ink:#2b2118;
+        --honey:#d99a26; --honey-deep:#b97a12; --amber-soft:#fbeecd;
+        --correct:#5b8c3e; --present:#c9930a; --absent:#8a7f6d;
+        --correct-ink:#ffffff; --present-ink:#ffffff; --absent-ink:#ffffff;
+        --shadow:0 10px 30px rgba(120,80,10,.14);
+        --focus:#b97a12;
+      }
+      html[data-theme="dark"]{
+        --bg:#171310; --bg2:#1f1913; --panel:#241d16; --ink:#f3e9d2; --muted:#b3a284;
+        --line:#453723; --tile-line:#5a4a30; --key:#3a2f20; --key-ink:#f3e9d2;
+        --honey:#e8ac3a; --honey-deep:#f0bc55; --amber-soft:#33270f;
+        --correct:#63924a; --present:#b58a1e; --absent:#4a4238;
+        --shadow:0 10px 30px rgba(0,0,0,.45);
+        --focus:#f0bc55;
+      }
+      html[data-colorblind="1"]{
+        --correct:#e06c1f; --present:#5b9bd5; --present-ink:#ffffff;
+      }
+      *{box-sizing:border-box}
+      html,body{margin:0;padding:0}
+      body{
+        font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+        background:
+          radial-gradient(circle at 12% 8%, var(--amber-soft) 0 90px, transparent 91px),
+          radial-gradient(circle at 92% 22%, var(--amber-soft) 0 70px, transparent 71px),
+          radial-gradient(circle at 85% 88%, var(--amber-soft) 0 110px, transparent 111px),
+          linear-gradient(180deg,var(--bg),var(--bg2));
+        color:var(--ink); min-height:100vh;
+        -webkit-tap-highlight-color:transparent;
+      }
+      .wrap{max-width:540px;margin:0 auto;padding:14px 14px 28px}
+      button{font:inherit;cursor:pointer;color:inherit}
+      button:focus-visible, [tabindex]:focus-visible, input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+
+      /* header */
+      .topbar{display:flex;align-items:center;justify-content:space-between;gap:10px}
+      .credit{display:flex;align-items:center;gap:8px;font-size:.8rem;font-weight:700;letter-spacing:.01em;color:var(--muted);white-space:nowrap}
+      .credit svg{flex:0 0 auto}
+      h1.gametitle{text-align:center;margin:10px 0 0;font-size:clamp(1.7rem,7vw,2.15rem);font-weight:900;letter-spacing:.04em;line-height:1.05}
+      h1.gametitle .buzz{color:var(--honey-deep)}
+      h1.gametitle .wordle{font-weight:800;color:var(--muted);letter-spacing:.14em;font-size:.62em;text-transform:uppercase;vertical-align:.18em;margin-left:.35em}
+      .gamesub{text-align:center;color:var(--muted);font-size:.85rem;font-weight:700;margin-top:3px}
+      .iconrow{display:flex;gap:6px}
+      .iconbtn{width:40px;height:40px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);
+        display:grid;place-items:center;font-size:1.05rem;font-weight:800;line-height:1}
+      .iconbtn:active{transform:scale(.96)}
+
+      .hexstrip{display:flex;gap:5px;justify-content:center;margin:8px 0 2px}
+      .hexstrip span{width:18px;height:20px;background:var(--honey);opacity:.28;
+        clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+      .hexstrip span:nth-child(2n){opacity:.55}
+      .hexstrip span:nth-child(3n){opacity:.85}
+
+      /* mode tabs */
+      .moderow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 4px}
+      .tabs{display:flex;background:var(--panel);border:1.5px solid var(--line);border-radius:999px;padding:4px;gap:4px}
+      .tab{border:0;background:transparent;padding:8px 18px;border-radius:999px;font-weight:800;font-size:.95rem;color:var(--muted);min-height:40px}
+      .tab[aria-selected="true"]{background:var(--honey);color:#fff}
+      html[data-theme="dark"] .tab[aria-selected="true"]{color:#241a08}
+      .puzzlelabel{font-size:.85rem;font-weight:700;color:var(--muted);text-align:right}
+      .newword{border:1.5px solid var(--line);background:var(--panel);border-radius:999px;padding:8px 14px;font-weight:800;font-size:.88rem;min-height:40px}
+      .hardchip{display:none;font-size:.72rem;font-weight:900;letter-spacing:.06em;text-transform:uppercase;
+        background:var(--ink);color:var(--bg);border-radius:999px;padding:3px 9px;margin-left:6px;vertical-align:middle}
+      .hardchip.on{display:inline-block}
+
+      /* hint */
+      .hintbar{margin:10px 0 12px;border:1.5px dashed var(--honey);background:var(--amber-soft);
+        border-radius:14px;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px}
+      .hinttext{font-size:.92rem;line-height:1.35}
+      .hinttext .cat{font-weight:900;text-transform:uppercase;letter-spacing:.05em;font-size:.72rem;color:var(--honey-deep);display:block}
+      .hintbtn{flex:0 0 auto;border:0;background:var(--honey);color:#fff;font-weight:900;border-radius:999px;padding:9px 16px;min-height:40px}
+      html[data-theme="dark"] .hintbtn{color:#241a08}
+      .hintbtn:disabled{background:transparent;color:var(--muted);border:1.5px solid var(--line);cursor:default;font-weight:700}
+
+      /* board */
+      .board{display:grid;grid-template-rows:repeat(6,1fr);gap:7px;justify-content:center;margin:6px auto 14px}
+      .brow{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+      .tile{width:min(58px,13vw);height:min(58px,13vw);border:2.5px solid var(--tile-line);border-radius:12px;
+        display:grid;place-items:center;font-size:clamp(1.35rem,6vw,1.9rem);font-weight:900;text-transform:uppercase;
+        background:var(--panel);color:var(--ink);user-select:none;
+        transition:background-color .25s ease,border-color .25s ease,color .25s ease}
+      .tile.filled{border-color:var(--honey)}
+      .tile.correct{background:var(--correct);border-color:var(--correct);color:var(--correct-ink)}
+      .tile.present{background:var(--present);border-color:var(--present);color:var(--present-ink)}
+      .tile.absent{background:var(--absent);border-color:var(--absent);color:var(--absent-ink)}
+      @keyframes pop{0%{transform:scale(.82)}55%{transform:scale(1.1)}100%{transform:scale(1)}}
+      .tile.pop{animation:pop .14s ease}
+      @keyframes flip{0%{transform:rotateX(0)}50%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
+      .tile.flip{animation:flip .55s ease both}
+      @keyframes shake{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(4px)}30%,50%,70%{transform:translateX(-7px)}40%,60%{transform:translateX(7px)}}
+      .brow.shake{animation:shake .5s ease}
+      @keyframes bounce{0%,20%{transform:translateY(0)}40%{transform:translateY(-16px)}55%{transform:translateY(3px)}70%{transform:translateY(-8px)}85%{transform:translateY(1px)}100%{transform:translateY(0)}}
+      .tile.bounce{animation:bounce .9s ease both}
+
+      /* finished actions */
+      .actions{display:none;gap:8px;justify-content:center;flex-wrap:wrap;margin:0 0 14px;text-align:center}
+      .actions.on{display:flex}
+      .actions .countline{width:100%;font-size:.88rem;color:var(--muted);font-weight:700}
+      .btn{border:1.5px solid var(--line);background:var(--panel);border-radius:999px;padding:10px 18px;font-weight:900;min-height:44px}
+      .btn.primary{background:var(--honey);border-color:var(--honey);color:#fff}
+      html[data-theme="dark"] .btn.primary{color:#241a08}
+      .btn:active{transform:scale(.97)}
+
+      /* keyboard */
+      .keyboard{display:grid;gap:7px;max-width:520px;margin:0 auto}
+      .krow{display:flex;gap:6px;justify-content:center}
+      .key{flex:1 1 0;min-width:0;height:56px;border:0;border-radius:9px;background:var(--key);color:var(--key-ink);
+        font-weight:900;font-size:1rem;text-transform:uppercase;display:grid;place-items:center;padding:0;
+        transition:background-color .25s ease,color .25s ease}
+      .key.wide{flex:1.55 1 0;font-size:.8rem;letter-spacing:.03em}
+      .key:active{transform:scale(.95)}
+      .key.correct{background:var(--correct);color:var(--correct-ink)}
+      .key.present{background:var(--present);color:var(--present-ink)}
+      .key.absent{background:var(--absent);color:var(--absent-ink);opacity:.75}
+
+      footer{margin-top:22px;text-align:center;color:var(--muted);font-size:.85rem;line-height:1.6}
+      footer .fcredit{font-weight:800;color:var(--ink)}
+
+      /* toast */
+      .toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-16px);background:var(--ink);color:var(--bg);
+        font-weight:800;font-size:.95rem;border-radius:12px;padding:11px 18px;opacity:0;pointer-events:none;
+        transition:opacity .2s ease,transform .2s ease;z-index:60;max-width:92vw;text-align:center;box-shadow:var(--shadow)}
+      .toast.on{opacity:1;transform:translate(-50%,0)}
+      .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+      /* modals */
+      .overlay{position:fixed;inset:0;background:rgba(30,20,5,.55);display:none;place-items:center;z-index:50;padding:16px}
+      .overlay.on{display:grid}
+      .modal{background:var(--panel);color:var(--ink);border-radius:20px;max-width:460px;width:100%;
+        max-height:88vh;overflow:auto;padding:22px 22px 20px;box-shadow:var(--shadow);position:relative}
+      .modal h2{margin:0 36px 10px 0;font-size:1.35rem}
+      .modal p{line-height:1.55;margin:.55em 0}
+      .modal .close{position:absolute;top:12px;right:12px;width:40px;height:40px;border-radius:12px;
+        border:1.5px solid var(--line);background:transparent;font-size:1.05rem;font-weight:900}
+      .exrow{display:flex;gap:5px;margin:10px 0 4px}
+      .extile{width:40px;height:40px;border:2.5px solid var(--tile-line);border-radius:9px;display:grid;place-items:center;
+        font-weight:900;font-size:1.1rem;background:var(--panel)}
+      .extile.correct{background:var(--correct);border-color:var(--correct);color:var(--correct-ink)}
+      .extile.present{background:var(--present);border-color:var(--present);color:var(--present-ink)}
+      .extile.absent{background:var(--absent);border-color:var(--absent);color:var(--absent-ink)}
+      .statgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;margin:14px 0}
+      .statgrid .num{font-size:1.7rem;font-weight:900;line-height:1.1}
+      .statgrid .lab{font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+      .dist{margin:8px 0 4px}
+      .distrow{display:flex;align-items:center;gap:8px;margin:4px 0;font-weight:800;font-size:.9rem}
+      .distbar{background:var(--absent);color:#fff;border-radius:6px;min-width:26px;text-align:right;
+        padding:2px 8px;font-size:.85rem;transition:width .4s ease}
+      .distbar.today{background:var(--correct)}
+      .answerline{font-size:1.05rem}
+      .answerline b{letter-spacing:.14em}
+      .sharebox{width:100%;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);
+        font:inherit;font-size:.9rem;padding:10px 12px;resize:none;margin:10px 0}
+      .modalbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+      .countdown{font-variant-numeric:tabular-nums;font-weight:900}
+      .setrow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 0;border-bottom:1px solid var(--line)}
+      .setrow:last-of-type{border-bottom:0}
+      .setrow .t{font-weight:900}
+      .setrow .d{font-size:.86rem;color:var(--muted);line-height:1.4;margin-top:2px}
+      .switch{position:relative;flex:0 0 auto;width:56px;height:36px}
+      .switch input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+      .switch .track{position:absolute;inset:0;background:var(--absent);border-radius:999px;transition:background .2s;pointer-events:none}
+      .switch .track::after{content:"";position:absolute;top:4px;left:4px;width:28px;height:28px;border-radius:50%;
+        background:#fff;transition:transform .2s}
+      .switch input:checked + .track{background:var(--correct)}
+      .switch input:checked + .track::after{transform:translateX(20px)}
+      .switch input:focus-visible + .track{outline:3px solid var(--focus);outline-offset:2px}
+      body.instant .tile, body.instant .key{transition:none !important}
+      @media (prefers-reduced-motion:reduce){
+        .tile.pop,.tile.flip,.tile.bounce,.brow.shake{animation:none}
+        *{transition:none !important}
+      }
+      @media (min-width:760px){
+        .wrap{padding-top:26px}
+        .tile{width:64px;height:64px}
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="topbar">
+        <div class="credit">
+          <svg width="30" height="30" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+            <ellipse cx="17" cy="14" rx="10" ry="6" fill="#bcd7ea" opacity=".85" transform="rotate(-24 17 14)"/>
+            <ellipse cx="31" cy="13" rx="9" ry="5.5" fill="#d6e8f4" opacity=".9" transform="rotate(20 31 13)"/>
+            <ellipse cx="24" cy="29" rx="15" ry="12" fill="#e8ac3a"/>
+            <path d="M17 18.5 q-3 10.5 0 21" stroke="#2b2118" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <path d="M27 17.5 q-3.5 11.5 0 23" stroke="#2b2118" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <circle cx="36" cy="26" r="1.8" fill="#2b2118"/>
+          </svg>
+          <span>Made by Crazy Circuits 23889</span>
+        </div>
+        <nav class="iconrow" aria-label="Game options">
+          <button class="iconbtn" id="helpBtn" type="button" aria-label="How to play">?</button>
+          <button class="iconbtn" id="statsBtn" type="button" aria-label="Statistics">
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg>
+          </button>
+          <button class="iconbtn" id="settingsBtn" type="button" aria-label="Settings">
+            <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5A3.5 3.5 0 1 0 12 8.5a3.5 3.5 0 0 0 0 7Z" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          </button>
+        </nav>
+      </header>
+
+      <h1 class="gametitle">BIO<span class="buzz">BUZZ</span><span class="wordle">Wordle</span></h1>
+      <div class="gamesub">The 6-letter FTC word game</div>
+
+      <div class="hexstrip" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+
+      <div class="moderow">
+        <div class="tabs" role="tablist" aria-label="Game mode">
+          <button class="tab" id="tabDaily" role="tab" type="button" aria-selected="true">Daily</button>
+          <button class="tab" id="tabPractice" role="tab" type="button" aria-selected="false">Practice</button>
+        </div>
+        <div>
+          <span class="puzzlelabel" id="puzzleLabel"></span>
+          <span class="hardchip" id="hardChip">Hard</span>
+          <button class="newword" id="newWordBtn" type="button" hidden>↻ New word</button>
+        </div>
+      </div>
+
+      <div class="hintbar">
+        <div class="hinttext" id="hintText"></div>
+        <button class="hintbtn" id="hintBtn" type="button">Reveal hint</button>
+      </div>
+
+      <main>
+        <div class="board" id="board" role="grid" aria-label="Guess board, 6 rows of 6 letters"></div>
+
+        <div class="actions" id="actions"></div>
+
+        <div class="keyboard" id="keyboard" aria-label="On-screen keyboard"></div>
+      </main>
+
+      <footer>
+        <div>A new 6-letter FTC word every day · Practice anytime</div>
+        <div class="fcredit">Made by Crazy Circuits 23889</div>
+      </footer>
+    </div>
+
+    <div class="toast" id="toast" aria-hidden="true"></div>
+    <div class="sr" id="live" aria-live="polite"></div>
+
+    <!-- Help -->
+    <div class="overlay" id="helpOverlay">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+        <button class="close" type="button" data-close aria-label="Close how to play">✕</button>
+        <h2 id="helpTitle">How to play</h2>
+        <p>Guess the <b>6-letter FTC word</b> in 6 tries. Every answer is a BIOBUZZ, robot, programming, or competition term. Any 6-letter entry counts as a guess.</p>
+        <p>After each guess, the tiles change color:</p>
+        <div class="exrow" aria-hidden="true">
+          <span class="extile correct">I</span><span class="extile">N</span><span class="extile">T</span><span class="extile">A</span><span class="extile">K</span><span class="extile">E</span>
+        </div>
+        <p><b>I</b> is in the word and in the right spot.</p>
+        <div class="exrow" aria-hidden="true">
+          <span class="extile">N</span><span class="extile present">E</span><span class="extile">C</span><span class="extile">T</span><span class="extile">A</span><span class="extile">R</span>
+        </div>
+        <p><b>E</b> is in the word but in the wrong spot.</p>
+        <div class="exrow" aria-hidden="true">
+          <span class="extile absent">M</span><span class="extile">O</span><span class="extile">T</span><span class="extile">O</span><span class="extile">R</span><span class="extile">S</span>
+        </div>
+        <p><b>M</b> is not in the word at all.</p>
+        <p>Stuck? A <b>category hint</b> unlocks after your 3rd guess. The <b>Daily</b> word is the same for everyone and changes at midnight; <b>Practice</b> gives you unlimited random words and doesn't affect your streak.</p>
+        <p>Turn on <b>Hard mode</b> in Settings and every revealed letter must be used in your next guess.</p>
+      </div>
+    </div>
+
+    <!-- Stats / result -->
+    <div class="overlay" id="statsOverlay">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
+        <button class="close" type="button" data-close aria-label="Close statistics">✕</button>
+        <h2 id="statsTitle">Statistics</h2>
+        <div id="resultBlock"></div>
+        <div class="statgrid" id="statGrid"></div>
+        <p style="font-weight:900;margin-bottom:2px">Guess distribution <span style="color:var(--muted);font-weight:700">(daily)</span></p>
+        <div class="dist" id="dist"></div>
+        <div id="shareBlock"></div>
+        <p id="countdownLine" style="color:var(--muted);font-weight:700"></p>
+        <div class="modalbtns">
+          <button class="btn primary" id="shareBtn" type="button">Share result</button>
+          <button class="btn" id="statsPracticeBtn" type="button">Practice a word</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings -->
+    <div class="overlay" id="settingsOverlay">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+        <button class="close" type="button" data-close aria-label="Close settings">✕</button>
+        <h2 id="settingsTitle">Settings</h2>
+        <div class="setrow">
+          <div><div class="t">Hard mode</div><div class="d">Revealed letters must be used in every later guess.</div></div>
+          <label class="switch"><input type="checkbox" id="hardToggle" aria-label="Hard mode"><span class="track"></span></label>
+        </div>
+        <div class="setrow">
+          <div><div class="t">Dark theme</div><div class="d">Easier on the eyes in a dim pit.</div></div>
+          <label class="switch"><input type="checkbox" id="darkToggle" aria-label="Dark theme"><span class="track"></span></label>
+        </div>
+        <div class="setrow">
+          <div><div class="t">Colorblind-friendly colors</div><div class="d">Orange and blue tiles instead of green and yellow.</div></div>
+          <label class="switch"><input type="checkbox" id="cbToggle" aria-label="Colorblind-friendly colors"><span class="track"></span></label>
+        </div>
+      </div>
+    </div>
+
+    <script>
+    (function(){
+      "use strict";
+
+      /* ---------- word bank: genuine 6-letter FTC / BIOBUZZ / robotics terms ---------- */
+      var BANK = [
+        ["POLLEN","BIOBUZZ element","One of the game elements teams collect this season"],
+        ["TURRET","Robot subsystem","Rotating mount that aims a shooter"],
+        ["MENTOR","Team roles","Adult who guides the team without building the robot"],
+        ["STRAFE","Driving","Sideways move a mecanum drivetrain can make"],
+        ["SENSOR","Electronics","Device that measures things like distance or color"],
+        ["BLOCKS","Programming","Visual, drag-and-drop way to code an OpMode"],
+        ["BUZZER","Competition","Sound that signals a match moment"],
+        ["INTAKE","Robot subsystem","Brings game elements into the robot"],
+        ["DESIGN","Awards","Award recognizing robot design and engineering"],
+        ["WRENCH","Pit tools","Tool for tightening nuts"],
+        ["NECTAR","BIOBUZZ element","One of the game elements teams collect this season"],
+        ["DRIVER","Drive team","Student controlling the robot during a match"],
+        ["PULLEY","Mechanism","Grooved wheel a belt runs around"],
+        ["TELEOP","Match play","Driver-controlled period of a match"],
+        ["CAMERA","Vision","Device that lets the robot see targets"],
+        ["SAFETY","Pit and event","Glasses and good habits protect everyone"],
+        ["FLOWER","BIOBUZZ theme","Blooming feature tied to this season's theme"],
+        ["KICKER","Mechanism","Gives a game element a final push toward launch"],
+        ["JUDGES","Awards","People who interview teams and decide awards"],
+        ["WIRING","Electronics","Connections that carry power and signals around the robot"],
+        ["ROLLER","Mechanism","Spinning cylinder that grips or moves elements"],
+        ["VISION","Programming","Using a camera to detect targets or elements"],
+        ["SCOUTS","Strategy","Students who watch matches and record data"],
+        ["PINION","Mechanism","Small gear that drives a larger one"],
+        ["AWARDS","Competition","Honors presented to teams at an event"],
+        ["CODING","Programming","Writing the software that runs the robot"],
+        ["LAUNCH","Scoring","Send a game element flying toward its target"],
+        ["BUTTON","Controls","Gamepad input a driver presses"],
+        ["PLIERS","Pit tools","Gripping tool for holding or bending"],
+        ["TORQUE","Motors","Rotational force a motor produces"],
+        ["GARDEN","BIOBUZZ theme","Where flowers bloom and bees do their work"],
+        ["OPMODE","Programming","FTC program a driver selects and runs"],
+        ["SIZING","Inspection","Check that the robot fits within its size limits"],
+        ["SWITCH","Electronics","Turns a circuit on or off"],
+        ["TARGET","Scoring","What a shooter aims at"],
+        ["MOTORS","Robot parts","Spin wheels and mechanisms"],
+        ["SERVOS","Robot parts","Actuators that move to a commanded position"],
+        ["WHEELS","Drivetrain","They roll the robot across the field"],
+        ["ROBOTS","FTC basics","Machines teams design, build, and program"],
+        ["PLATES","Structure","Flat parts that form robot structure"],
+        ["SCREWS","Fasteners","Threaded fasteners tightened with a driver"],
+        ["FRAMES","Structure","Structure everything else mounts to"],
+        ["DRILLS","Pit tools","Power tools that make holes"],
+        ["PETALS","BIOBUZZ theme","Colorful parts of a flower"],
+        ["AMPERE","Electronics","Unit of electric current"],
+        ["SIGNAL","Electronics","Message carrying data or a command"],
+        ["SEASON","Competition","A year of FTC play around one game"],
+        ["LEAGUE","Competition","Group of teams that play meets together"],
+        ["EVENTS","Competition","Tournaments and meets teams attend"],
+        ["REPAIR","Pit work","Fixing the robot between matches"],
+        ["TUNING","Testing","Adjusting settings until a mechanism behaves"],
+        ["AUTONS","Programming","Slang for autonomous routines"],
+        ["ROUTES","Autonomous","Paths a robot follows without a driver"],
+        ["AIMING","Scoring","Lining a shooter up with its target"],
+        ["POINTS","Scoring","Units that decide who wins a match"],
+        ["MOSAIC","FTC history","Pixel pattern from the CENTERSTAGE season"],
+        ["PIXELS","FTC history","Game elements from the CENTERSTAGE season"],
+        ["SAMPLE","FTC history","Game element from the INTO THE DEEP season"],
+        ["BASKET","FTC history","Scoring container from INTO THE DEEP"],
+        ["ASCENT","FTC history","Endgame climb in INTO THE DEEP"],
+        ["GLYPHS","FTC history","Game elements from the RELIC RECOVERY season"],
+        ["BEACON","FTC history","Field element teams claimed in VELOCITY VORTEX"],
+        ["SILVER","FTC history","One mineral color in ROVER RUCKUS"],
+        ["BLOOMS","BIOBUZZ theme","Flowers opening up"],
+        ["APIARY","BIOBUZZ theme","Place where beehives are kept"],
+        ["QUEENS","BIOBUZZ theme","The most important bees in a hive"],
+        ["WORKER","BIOBUZZ theme","Bee that collects pollen and nectar"],
+        ["DRONES","BIOBUZZ theme","Male bees — also flying endgame elements in a past season"],
+        ["SWARMS","BIOBUZZ theme","Large groups of bees on the move"],
+        ["STINGS","BIOBUZZ theme","What bees do when threatened"],
+        ["BUZZES","BIOBUZZ theme","Sound a bee makes in flight"],
+        ["LIFTER","Mechanism","Mechanism that raises something up"],
+        ["SLIDES","Mechanism","Linear rails that extend and retract"],
+        ["LINEAR","Mechanism","Motion in a straight line"],
+        ["HINGES","Mechanism","Joints that let parts pivot"],
+        ["PIVOTS","Mechanism","Points parts rotate around"],
+        ["VACUUM","Mechanism","Suction that can hold a game element"],
+        ["MAGNET","Robot parts","Attracts iron and steel parts"],
+        ["SPRING","Robot parts","Elastic part that stores energy"],
+        ["RUBBER","Materials","Grippy material used on wheels and bands"],
+        ["TREADS","Drivetrain","Grippy surfaces on wheels"],
+        ["COLLAR","Robot parts","Ring that locks onto a shaft"],
+        ["SPACER","Robot parts","Part that keeps two things a set distance apart"],
+        ["SHAFTS","Mechanism","Rotating axles that carry wheels and gears"],
+        ["RATIOS","Mechanism","Gear relationship between input and output speeds"],
+        ["ANGLES","Scoring","Launch direction measured in degrees"],
+        ["SPEEDS","Testing","How fast wheels or flywheels spin"],
+        ["BOUNCE","Game elements","What a dropped ball does"],
+        ["COMMIT","Programming","Saved snapshot of code in version control"],
+        ["BRANCH","Programming","Separate line of code development"],
+        ["CONFIG","Programming","Robot hardware setup selected before a match"],
+        ["METHOD","Programming","Named block of Java code that does a job"],
+        ["OBJECT","Programming","Instance created from a Java class"],
+        ["STRING","Programming","Java type for text"],
+        ["DOUBLE","Programming","Java type for decimal numbers"],
+        ["STATIC","Programming","Java keyword for class-level members"],
+        ["IMPORT","Programming","Java keyword that brings in a library"],
+        ["SYNTAX","Programming","Rules for how code must be written"],
+        ["CABLES","Electronics","Wires that connect robot electronics"],
+        ["DIODES","Electronics","Components that let current flow one way"],
+        ["GROUND","Electronics","Common reference point in a circuit"],
+        ["CHARGE","Pit work","Refill a battery before a match"],
+        ["LAPTOP","Programming","Computer teams code and deploy from"],
+        ["TABLET","Controls","Touchscreen device some teams use at events"],
+        ["SCREEN","Controls","Display drivers look at — or a defensive move"],
+        ["ERRORS","Programming","Problems that stop code from running"],
+        ["POSTER","Team display","Pit display that tells your team's story"],
+        ["BANNER","Team display","Large sign showing team name or awards"],
+        ["SHIRTS","Team identity","Matching tops teams wear at events"],
+        ["SPIRIT","Team culture","Enthusiasm teams bring to the stands"],
+        ["BUDGET","Team operations","Plan for how money gets spent"],
+        ["GRANTS","Team operations","Funding awarded to support a team"],
+        ["DONORS","Team operations","People who give money to support teams"],
+        ["WEIGHT","Inspection","How heavy the robot is at check-in"],
+        ["NUMBER","Team identity","Digits displayed on the robot"],
+        ["TIMERS","Competition","Counts down the match clock"],
+        ["LIGHTS","Competition","Signals drivers watch on the field"],
+        ["COLORS","Competition","Red and blue identify the alliances"],
+        ["ALLIES","Match play","Your alliance partners"],
+        ["RIVALS","Match play","The teams on the opposing alliance"],
+        ["DEFEND","Strategy","Play to stop opponents from scoring"],
+        ["YELLOW","Competition","Card color for a serious penalty"],
+        ["RANKED","Competition","Ordered in the standings"],
+        ["RECORD","Competition","A team's wins and losses"],
+        ["WINNER","Competition","Team or alliance that comes out on top"],
+        ["TROPHY","Awards","Prize presented to winning teams"],
+        ["MEDALS","Awards","Worn by members of honored teams"],
+        ["FINALS","Competition","Last playoff matches of an event"],
+        ["CORNER","Field","Where two field walls meet"],
+        ["CENTER","Field","Middle of the playing field"],
+        ["BORDER","Field","Edge around the playing field"],
+        ["GAFFER","Pit tools","Tape every pit kit wants"],
+        ["CUTTER","Pit tools","Tool that trims material to size"],
+        ["SQUARE","Pit tools","Tool for checking right angles"],
+        ["CARBON","Materials","Light, stiff fiber used in some robot parts"],
+        ["STALLS","Motors","What a motor does when it cannot turn"],
+        ["FLIGHT","Scoring","Path of a launched game element"],
+        ["CURVES","Scoring","Arcing paths launched elements follow"],
+        ["LEADER","Team roles","Student who keeps the team organized"],
+        ["ROOKIE","Team roles","First-year team or member"],
+        ["GLOVES","Pit and event","Hand protection for shop and pit work"]
+      ];
+      var WORD_LEN = 6, MAX_GUESSES = 6;
+      var EPOCH = Date.UTC(2026, 11, 29); /* puzzle #1 */
+
+      /* ---------- date helpers ---------- */
+      function todayParts(){
+        var n = new Date();
+        return { y:n.getFullYear(), m:n.getMonth(), d:n.getDate() };
+      }
+      function dateKey(p){
+        return p.y + "-" + String(p.m+1).padStart(2,"0") + "-" + String(p.d).padStart(2,"0");
+      }
+      function dayNumber(p){ /* days since epoch, DST-safe */
+        return Math.round((Date.UTC(p.y,p.m,p.d) - EPOCH) / 86400000);
+      }
+      function dailyIndex(p){
+        var n = dayNumber(p) % BANK.length;
+        return n < 0 ? n + BANK.length : n;
+      }
+      function prettyDate(p){
+        return new Date(p.y,p.m,p.d).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
+      }
+
+      /* ---------- state ---------- */
+      var LS_KEY = "biobuzz-wordle-v1";
+      function freshGame(answerIdx){
+        return { answerIdx:answerIdx, guesses:[], current:"", status:"playing", hintRevealed:false, counted:false };
+      }
+      function defaultState(){
+        var p = todayParts();
+        return {
+          mode:"daily",
+          dailyDate: dateKey(p),
+          daily: freshGame(dailyIndex(p)),
+          practice: freshGame(Math.floor(Math.random()*BANK.length)),
+          settings:{ hard:false, theme:null, colorblind:false },
+          stats:{ played:0, wins:0, streak:0, maxStreak:0, dist:[0,0,0,0,0,0], lastWinDate:null, lastCountedDate:null }
+        };
+      }
+      var state = defaultState();
+      try{
+        var raw = window.localStorage.getItem(LS_KEY);
+        if(raw){
+          var saved = JSON.parse(raw);
+          if(saved && saved.daily && saved.practice && saved.stats && saved.settings) state = saved;
+        }
+      }catch(e){ /* storage unavailable: play in-memory */ }
+
+      function rollDailyIfNeeded(){
+        var p = todayParts(), key = dateKey(p);
+        if(state.dailyDate !== key){
+          state.dailyDate = key;
+          state.daily = freshGame(dailyIndex(p));
+          if(state.mode === "daily") renderAll();
+          save();
+        }
+      }
+      rollDailyIfNeeded();
+
+      function save(){
+        try{ window.localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){}
+      }
+      function game(){ return state.mode === "daily" ? state.daily : state.practice; }
+      function answer(){ return BANK[game().answerIdx]; }
+
+      /* ---------- evaluation (duplicate-letter safe) ---------- */
+      function evaluate(guess, ans){
+        var res = new Array(WORD_LEN).fill("absent");
+        var remaining = {};
+        var i;
+        for(i=0;i<WORD_LEN;i++){
+          if(guess[i] === ans[i]) res[i] = "correct";
+          else remaining[ans[i]] = (remaining[ans[i]]||0) + 1;
+        }
+        for(i=0;i<WORD_LEN;i++){
+          if(res[i] !== "correct" && remaining[guess[i]] > 0){
+            res[i] = "present";
+            remaining[guess[i]]--;
+          }
+        }
+        return res;
+      }
+
+      /* ---------- DOM ---------- */
+      function $(id){ return document.getElementById(id); }
+      var boardEl=$("board"), kbEl=$("keyboard"), toastEl=$("toast"), liveEl=$("live");
+      var tileEls=[], rowEls=[], keyEls={};
+
+      for(var r=0;r<MAX_GUESSES;r++){
+        var row=document.createElement("div");
+        row.className="brow"; row.setAttribute("role","row");
+        var tiles=[];
+        for(var c=0;c<WORD_LEN;c++){
+          var t=document.createElement("div");
+          t.className="tile"; t.setAttribute("role","gridcell");
+          row.appendChild(t); tiles.push(t);
+        }
+        boardEl.appendChild(row); rowEls.push(row); tileEls.push(tiles);
+      }
+      var KB_ROWS=["QWERTYUIOP","ASDFGHJKL","ZXCVBNM"];
+      KB_ROWS.forEach(function(letters,ri){
+        var row=document.createElement("div"); row.className="krow";
+        if(ri===2) row.appendChild(makeKey("ENTER","wide","Enter guess"));
+        letters.split("").forEach(function(ch){ row.appendChild(makeKey(ch,"","Letter "+ch)); });
+        if(ri===2) row.appendChild(makeKey("⌫","wide","Delete letter"));
+        kbEl.appendChild(row);
+      });
+      function makeKey(label,cls,aria){
+        var b=document.createElement("button");
+        b.type="button"; b.className="key"+(cls?" "+cls:""); b.textContent=label;
+        b.setAttribute("aria-label",aria); b.dataset.key=label;
+        b.addEventListener("click",function(){ pressKey(label); });
+        if(label.length===1) keyEls[label]=b;
+        return b;
+      }
+
+      /* ---------- theme / settings ---------- */
+      var mq = window.matchMedia("(prefers-color-scheme: dark)");
+      function effectiveDark(){
+        return state.settings.theme ? state.settings.theme==="dark" : mq.matches;
+      }
+      function applySettings(){
+        document.documentElement.dataset.theme = effectiveDark() ? "dark" : "light";
+        document.documentElement.dataset.colorblind = state.settings.colorblind ? "1" : "0";
+        $("hardToggle").checked = !!state.settings.hard;
+        $("darkToggle").checked = effectiveDark();
+        $("cbToggle").checked = !!state.settings.colorblind;
+        $("hardChip").className = "hardchip" + (state.settings.hard ? " on" : "");
+      }
+      if(mq.addEventListener) mq.addEventListener("change",function(){ if(!state.settings.theme) applySettings(); });
+
+      /* ---------- rendering ---------- */
+      var STATE_WORD={correct:"correct, right spot",present:"in the word, wrong spot",absent:"not in the word"};
+      function renderBoard(opts){
+        opts=opts||{};
+        var g=game(), ans=answer()[0];
+        for(var r=0;r<MAX_GUESSES;r++){
+          var guess = g.guesses[r] || (r===g.guesses.length && g.status==="playing" ? g.current : "");
+          var evals = g.guesses[r] ? evaluate(g.guesses[r],ans) : null;
+          for(var c=0;c<WORD_LEN;c++){
+            var t=tileEls[r][c], ch=guess[c]||"";
+            t.textContent=ch;
+            var cls="tile";
+            if(evals) cls+=" "+evals[c];
+            else if(ch) cls+=" filled";
+            if(opts.flipRow===r) cls+=" flip";
+            if(opts.popRow===r && opts.popCol===c) cls+=" pop";
+            t.className=cls;
+            t.style.animationDelay = opts.flipRow===r ? (c*120)+"ms" : "0ms";
+            t.style.transitionDelay = opts.flipRow===r ? (c*120+260)+"ms" : "0ms";
+            t.setAttribute("aria-label",
+              "Row "+(r+1)+" position "+(c+1)+": "+
+              (ch ? ch+(evals ? ", "+STATE_WORD[evals[c]] : "") : "empty"));
+          }
+        }
+      }
+      function renderKeyboard(){
+        var g=game(), ans=answer()[0], best={};
+        var rank={absent:1,present:2,correct:3};
+        g.guesses.forEach(function(guess){
+          var ev=evaluate(guess,ans);
+          guess.split("").forEach(function(ch,i){
+            if(!best[ch] || rank[ev[i]]>rank[best[ch]]) best[ch]=ev[i];
+          });
+        });
+        Object.keys(keyEls).forEach(function(ch){
+          var b=keyEls[ch];
+          b.className="key"+(best[ch]?" "+best[ch]:"");
+          b.setAttribute("aria-label","Letter "+ch+(best[ch]?", "+STATE_WORD[best[ch]]:""));
+        });
+      }
+      function renderHint(){
+        var g=game(), a=answer(), btn=$("hintBtn"), txt=$("hintText");
+        var unlocked = g.guesses.length>=3 || g.status!=="playing";
+        if(g.hintRevealed || g.status!=="playing"){
+          txt.innerHTML="";
+          var cat=document.createElement("span"); cat.className="cat"; cat.textContent="Hint · "+a[1];
+          txt.appendChild(cat);
+          txt.appendChild(document.createTextNode(a[2]+"."));
+          btn.hidden=true;
+        }else{
+          btn.hidden=false;
+          if(unlocked){
+            txt.textContent="You're past guess 3 — a category hint is yours if you want it.";
+            btn.disabled=false; btn.textContent="Reveal hint";
+          }else{
+            txt.textContent="Hint unlocks after guess 3.";
+            btn.disabled=true;
+            btn.textContent="🔒 "+g.guesses.length+"/3";
+          }
+        }
+      }
+      function renderMode(){
+        var daily = state.mode==="daily";
+        $("tabDaily").setAttribute("aria-selected", daily?"true":"false");
+        $("tabPractice").setAttribute("aria-selected", daily?"false":"true");
+        $("newWordBtn").hidden = daily;
+        $("puzzleLabel").textContent = daily
+          ? "#"+(dayNumber(todayParts())+1)+" · "+prettyDate(todayParts())
+          : "";
+      }
+      function renderActions(){
+        var g=game(), box=$("actions");
+        box.innerHTML="";
+        if(g.status==="playing"){ box.className="actions"; return; }
+        box.className="actions on";
+        if(state.mode==="daily"){
+          var line=document.createElement("div"); line.className="countline";
+          line.innerHTML="Next daily word in <span class='countdown' data-countdown>—</span>";
+          box.appendChild(line);
+        }
+        box.appendChild(actionBtn("Share result","btn primary",shareResult));
+        box.appendChild(actionBtn("Stats","btn",function(){ openStats(false); }));
+        if(state.mode==="daily"){
+          box.appendChild(actionBtn("Practice a word","btn",function(){ switchMode("practice"); }));
+        }else{
+          box.appendChild(actionBtn("New practice word","btn",newPractice));
+          box.appendChild(actionBtn("Today's daily","btn",function(){ switchMode("daily"); }));
+        }
+      }
+      function actionBtn(label,cls,fn){
+        var b=document.createElement("button");
+        b.type="button"; b.className=cls; b.textContent=label;
+        b.addEventListener("click",fn);
+        return b;
+      }
+      function renderAll(){
+        document.body.classList.add("instant");
+        renderMode(); renderBoard(); renderKeyboard(); renderHint(); renderActions();
+        void document.body.offsetWidth;
+        document.body.classList.remove("instant");
+      }
+
+      /* ---------- toast ---------- */
+      var toastTimer=null;
+      function toast(msg,ms){
+        toastEl.textContent=msg; toastEl.className="toast on";
+        liveEl.textContent=msg;
+        clearTimeout(toastTimer);
+        toastTimer=setTimeout(function(){ toastEl.className="toast"; }, ms||2200);
+      }
+
+      /* ---------- gameplay ---------- */
+      var locked=false;
+      function pressKey(key){
+        if(locked || anyModalOpen()) return;
+        var g=game();
+        if(g.status!=="playing") return;
+        if(key==="ENTER"){ submitGuess(); return; }
+        if(key==="⌫" || key==="BACKSPACE"){
+          if(g.current.length){ g.current=g.current.slice(0,-1); renderBoard(); save(); }
+          return;
+        }
+        if(/^[A-Z]$/.test(key) && g.current.length<WORD_LEN){
+          g.current+=key;
+          renderBoard({popRow:g.guesses.length,popCol:g.current.length-1});
+          save();
+        }
+      }
+      function shakeRow(r){
+        var row=rowEls[r];
+        row.classList.remove("shake"); void row.offsetWidth; row.classList.add("shake");
+        setTimeout(function(){ row.classList.remove("shake"); },550);
+      }
+      function hardModeProblem(guess){
+        var g=game(), ans=answer()[0], i, ch;
+        var required={};
+        for(var gi=0;gi<g.guesses.length;gi++){
+          var prev=g.guesses[gi], ev=evaluate(prev,ans), counts={};
+          for(i=0;i<WORD_LEN;i++){
+            if(ev[i]==="correct" && guess[i]!==prev[i])
+              return "Hard mode: "+prev[i]+" must stay in position "+(i+1);
+            if(ev[i]!=="absent") counts[prev[i]]=(counts[prev[i]]||0)+1;
+          }
+          for(ch in counts) required[ch]=Math.max(required[ch]||0,counts[ch]);
+        }
+        for(ch in required){
+          var have=guess.split("").filter(function(x){return x===ch;}).length;
+          if(have<required[ch]) return "Hard mode: guess must include "+ch;
+        }
+        return null;
+      }
+      var WIN_WORDS=["Genius!","Magnificent!","Impressive!","Splendid!","Great!","Phew!"];
+      function submitGuess(){
+        var g=game(), ans=answer()[0];
+        if(g.current.length<WORD_LEN){
+          toast("Not enough letters — the word has 6");
+          shakeRow(g.guesses.length);
+          return;
+        }
+        if(state.settings.hard){
+          var problem=hardModeProblem(g.current);
+          if(problem){ toast(problem,2800); shakeRow(g.guesses.length); return; }
+        }
+        var guess=g.current;
+        g.guesses.push(guess); g.current="";
+        var won = guess===ans;
+        if(won) g.status="won";
+        else if(g.guesses.length>=MAX_GUESSES) g.status="lost";
+        if(state.mode==="daily" && g.status!=="playing") recordDaily(g);
+        save();
+        locked=true;
+        renderBoard({flipRow:g.guesses.length-1});
+        renderHint();
+        setTimeout(function(){
+          renderKeyboard(); renderActions(); locked=false;
+          if(g.status==="won"){
+            toast(WIN_WORDS[g.guesses.length-1]+" "+ans+" in "+g.guesses.length+"/6",3200);
+            tileEls[g.guesses.length-1].forEach(function(t,i){
+              t.style.animationDelay=(i*90)+"ms"; t.classList.add("bounce");
+            });
+            setTimeout(function(){ openStats(true); },1500);
+          }else if(g.status==="lost"){
+            toast("The word was "+ans,3600);
+            setTimeout(function(){ openStats(true); },900);
+          }
+        }, WORD_LEN*120+420);
+      }
+      function recordDaily(g){
+        var key=state.dailyDate, s=state.stats;
+        if(g.counted || s.lastCountedDate===key){ g.counted=true; return; }
+        g.counted=true; s.lastCountedDate=key; s.played++;
+        if(g.status==="won"){
+          s.wins++; s.dist[g.guesses.length-1]++;
+          var p=todayParts();
+          var yesterday=dateKey({y:p.y,m:p.m,d:p.d-1} && (function(){var d=new Date(p.y,p.m,p.d-1);
+            return {y:d.getFullYear(),m:d.getMonth(),d:d.getDate()};})());
+          s.streak = (s.lastWinDate===yesterday) ? s.streak+1 : 1;
+          s.lastWinDate=key;
+          s.maxStreak=Math.max(s.maxStreak,s.streak);
+        }else{
+          s.streak=0;
+        }
+      }
+      function effectiveStreak(){
+        var s=state.stats, p=todayParts();
+        var y=new Date(p.y,p.m,p.d-1);
+        var yesterday=dateKey({y:y.getFullYear(),m:y.getMonth(),d:y.getDate()});
+        return (s.lastWinDate===state.dailyDate || s.lastWinDate===yesterday) ? s.streak : 0;
+      }
+
+      /* ---------- share ---------- */
+      function shareText(){
+        var g=game(), ans=answer()[0];
+        var score = g.status==="won" ? g.guesses.length+"/6" : "X/6";
+        if(state.settings.hard) score+="*";
+        var head = state.mode==="daily"
+          ? "BIOBUZZ Wordle #"+(dayNumber(todayParts())+1)+" · "+prettyDate(todayParts())+" · "+score
+          : "BIOBUZZ Wordle · Practice · "+score;
+        var squares={correct:"🟩",present:"🟨",absent:"⬛"};
+        var grid=g.guesses.map(function(guess){
+          return evaluate(guess,ans).map(function(s){return squares[s];}).join("");
+        }).join("\n");
+        return head+"\n"+grid+"\nMade by Crazy Circuits 23889";
+      }
+      function shareResult(){
+        var g=game();
+        if(g.status==="playing"){ toast("Finish the word first, then share your grid"); return; }
+        var text=shareText();
+        function done(){ toast("Result copied — paste it anywhere to share"); }
+        function fallback(){
+          var ta=document.createElement("textarea");
+          ta.value=text; ta.style.position="fixed"; ta.style.opacity="0";
+          document.body.appendChild(ta); ta.select();
+          try{ document.execCommand("copy"); done(); }
+          catch(e){ openStats(false); toast("Copy the result from the box below",3000); }
+          document.body.removeChild(ta);
+        }
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(text).then(done,fallback);
+        }else fallback();
+      }
+
+      /* ---------- modes ---------- */
+      function switchMode(mode){
+        if(locked) return;
+        state.mode=mode; save(); renderAll();
+      }
+      function newPractice(){
+        if(locked) return;
+        var idx;
+        do{ idx=Math.floor(Math.random()*BANK.length); }while(idx===state.practice.answerIdx);
+        state.practice=freshGame(idx);
+        state.mode="practice"; save(); renderAll();
+        toast("New practice word — good luck!");
+      }
+      $("tabDaily").addEventListener("click",function(){ switchMode("daily"); });
+      $("tabPractice").addEventListener("click",function(){ switchMode("practice"); });
+      $("newWordBtn").addEventListener("click",newPractice);
+      $("hintBtn").addEventListener("click",function(){
+        var g=game();
+        if(g.guesses.length>=3 && g.status==="playing"){
+          g.hintRevealed=true; save(); renderHint();
+          liveEl.textContent="Hint: "+answer()[1]+". "+answer()[2];
+        }
+      });
+
+      /* ---------- modals ---------- */
+      var lastFocus=null;
+      function anyModalOpen(){ return !!document.querySelector(".overlay.on"); }
+      function openModal(id){
+        lastFocus=document.activeElement;
+        $(id).classList.add("on");
+        var close=$(id).querySelector(".close");
+        if(close) close.focus();
+      }
+      function closeModals(){
+        document.querySelectorAll(".overlay.on").forEach(function(o){ o.classList.remove("on"); });
+        if(lastFocus && lastFocus.focus) lastFocus.focus();
+      }
+      document.querySelectorAll("[data-close]").forEach(function(b){
+        b.addEventListener("click",closeModals);
+      });
+      document.querySelectorAll(".overlay").forEach(function(o){
+        o.addEventListener("click",function(e){ if(e.target===o) closeModals(); });
+      });
+      $("helpBtn").addEventListener("click",function(){ openModal("helpOverlay"); });
+      $("settingsBtn").addEventListener("click",function(){ openModal("settingsOverlay"); });
+      $("statsBtn").addEventListener("click",function(){ openStats(false); });
+      $("shareBtn").addEventListener("click",shareResult);
+      $("statsPracticeBtn").addEventListener("click",function(){
+        closeModals();
+        if(state.practice.status!=="playing" || state.mode==="daily") newPractice();
+        else switchMode("practice");
+      });
+
+      function openStats(isResult){
+        var g=game(), a=answer(), s=state.stats;
+        $("statsTitle").textContent = isResult
+          ? (g.status==="won" ? WIN_WORDS[g.guesses.length-1] : "So close!")
+          : "Statistics";
+        var rb=$("resultBlock"); rb.innerHTML="";
+        if(g.status!=="playing"){
+          var p=document.createElement("p"); p.className="answerline";
+          p.innerHTML=(state.mode==="daily"?"Today's word was ":"The word was ")+"<b></b>";
+          p.querySelector("b").textContent=a[0];
+          rb.appendChild(p);
+          var clue=document.createElement("p");
+          clue.style.color="var(--muted)";
+          clue.textContent=a[1]+" — "+a[2]+".";
+          rb.appendChild(clue);
+        }
+        var winPct=s.played?Math.round(100*s.wins/s.played):0;
+        $("statGrid").innerHTML=
+          statCell(s.played,"Played")+statCell(winPct+"%","Win %")+
+          statCell(effectiveStreak(),"Streak")+statCell(s.maxStreak,"Max streak");
+        var max=Math.max.apply(null,s.dist.concat([1]));
+        var distHtml="";
+        for(var i=0;i<6;i++){
+          var today = state.mode==="daily" && g.status==="won" && g.guesses.length===i+1;
+          distHtml+="<div class='distrow'><span>"+(i+1)+"</span>"+
+            "<span class='distbar"+(today?" today":"")+"' style='width:"+
+            Math.max(8,Math.round(100*s.dist[i]/max))+"%'>"+s.dist[i]+"</span></div>";
+        }
+        $("dist").innerHTML=distHtml;
+        var sb=$("shareBlock"); sb.innerHTML="";
+        if(g.status!=="playing"){
+          var ta=document.createElement("textarea");
+          ta.className="sharebox"; ta.readOnly=true; ta.rows=g.guesses.length+2;
+          ta.value=shareText(); ta.setAttribute("aria-label","Shareable result");
+          sb.appendChild(ta);
+        }
+        $("shareBtn").disabled = g.status==="playing";
+        $("shareBtn").style.opacity = g.status==="playing" ? ".45" : "1";
+        updateCountdown();
+        openModal("statsOverlay");
+      }
+      function statCell(num,lab){
+        return "<div><div class='num'>"+num+"</div><div class='lab'>"+lab+"</div></div>";
+      }
+
+      /* ---------- settings toggles ---------- */
+      $("hardToggle").addEventListener("change",function(e){
+        state.settings.hard=e.target.checked; save(); applySettings();
+        toast(state.settings.hard?"Hard mode on — revealed letters must be reused":"Hard mode off");
+      });
+      $("darkToggle").addEventListener("change",function(e){
+        state.settings.theme=e.target.checked?"dark":"light"; save(); applySettings();
+      });
+      $("cbToggle").addEventListener("change",function(e){
+        state.settings.colorblind=e.target.checked; save(); applySettings();
+      });
+
+      /* ---------- physical keyboard ---------- */
+      document.addEventListener("keydown",function(e){
+        if(e.metaKey||e.ctrlKey||e.altKey) return;
+        if(e.key==="Escape"){ closeModals(); return; }
+        if(anyModalOpen()) return;
+        if(e.key==="Enter"){ if(!e.repeat) pressKey("ENTER"); }
+        else if(e.key==="Backspace"){ e.preventDefault(); pressKey("⌫"); }
+        else if(/^[a-zA-Z]$/.test(e.key) && !e.repeat) pressKey(e.key.toUpperCase());
+      });
+
+      /* ---------- countdown to next daily ---------- */
+      function msToMidnight(){
+        var now=new Date();
+        var next=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,0,0,0,0);
+        return next-now;
+      }
+      function fmtCountdown(ms){
+        var s=Math.max(0,Math.floor(ms/1000));
+        var h=Math.floor(s/3600), m=Math.floor(s%3600/60), sec=s%60;
+        return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(sec).padStart(2,"0");
+      }
+      function updateCountdown(){
+        var txt=fmtCountdown(msToMidnight());
+        document.querySelectorAll("[data-countdown]").forEach(function(el){ el.textContent=txt; });
+        var line=$("countdownLine");
+        if(line) line.innerHTML="Next daily word in <span class='countdown'>"+txt+"</span>";
+      }
+      setInterval(function(){ updateCountdown(); rollDailyIfNeeded(); },1000);
+
+      /* ---------- init ---------- */
+      applySettings();
+      renderAll();
+      updateCountdown();
+      save();
+    })();
+    </script>
+  </body>
+</html>
