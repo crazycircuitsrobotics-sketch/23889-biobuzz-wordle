@@ -246,7 +246,7 @@
       </main>
 
       <footer>
-        <div>A new 6-letter FTC word every day · Practice anytime</div>
+        <div>New 6-letter FTC word daily at 5:00 AM ET · Practice anytime</div>
         <div class="fcredit">Made by Crazy Circuits 23889</div>
       </footer>
     </div>
@@ -273,7 +273,7 @@
           <span class="extile absent">M</span><span class="extile">O</span><span class="extile">T</span><span class="extile">O</span><span class="extile">R</span><span class="extile">S</span>
         </div>
         <p><b>M</b> is not in the word at all.</p>
-        <p>Stuck? A <b>category hint</b> unlocks after your 3rd guess. The <b>Daily</b> word is the same for everyone and changes at midnight; <b>Practice</b> gives you unlimited random words and doesn't affect your streak.</p>
+        <p>Stuck? A <b>category hint</b> unlocks after your 3rd guess. The <b>Daily</b> word is the same for everyone, everywhere — a new word drops <b>daily at 5:00 AM ET</b> (Eastern Time), so yesterday's word stays up until then. <b>Practice</b> gives you unlimited random words and doesn't affect your streak.</p>
         <p>Turn on <b>Hard mode</b> in Settings and every revealed letter must be used in your next guess.</p>
       </div>
     </div>
@@ -826,10 +826,73 @@
       })();
       function isRealWord(word){ return ALLOWED.has(word); }
 
-      /* ---------- date helpers ---------- */
-      function todayParts(){
-        var n = new Date();
-        return { y:n.getFullYear(), m:n.getMonth(), d:n.getDate() };
+      /* ---------- date helpers: daily word rolls over at 5:00 AM ET ----------
+         The game day is defined in America/New_York, never the visitor's
+         local timezone, so everyone worldwide gets the same word at the
+         same moment: before 5:00 AM ET the previous ET date's word is
+         still active; at/after 5:00 AM ET the new ET date's word is.
+         Intl handles EST/EDT; 5 AM is never skipped or repeated by DST. */
+      var ET_ZONE = "America/New_York", ROLLOVER_HOUR = 5;
+      var etFormatter = null;
+      try{
+        etFormatter = new Intl.DateTimeFormat("en-US",{
+          timeZone:ET_ZONE, hourCycle:"h23",
+          year:"numeric", month:"numeric", day:"numeric",
+          hour:"numeric", minute:"numeric", second:"numeric"
+        });
+      }catch(e){ etFormatter = null; }
+      function etPartsAt(nowMs){ /* wall-clock parts in ET at an instant */
+        if(etFormatter){
+          var parts = etFormatter.formatToParts(new Date(nowMs)), out = {}, i;
+          for(i=0;i<parts.length;i++) out[parts[i].type] = parts[i].value;
+          return { y:+out.year, m:+out.month-1, d:+out.day,
+                   h:(+out.hour)%24, min:+out.minute, sec:+out.second };
+        }
+        /* Fallback (no Intl time-zone support): US DST rules —
+           EDT (UTC-4) from 2 AM local on the 2nd Sunday of March until
+           2 AM local on the 1st Sunday of November, else EST (UTC-5). */
+        var y = new Date(nowMs).getUTCFullYear();
+        function nthSundayUtc(month, n, utcHour){
+          var first = Date.UTC(y, month, 1);
+          var add = (7 - new Date(first).getUTCDay()) % 7 + (n-1)*7;
+          return Date.UTC(y, month, 1+add, utcHour);
+        }
+        var dstStart = nthSundayUtc(2, 2, 7);  /* 2 AM EST = 07:00 UTC */
+        var dstEnd   = nthSundayUtc(10, 1, 6); /* 2 AM EDT = 06:00 UTC */
+        var offsetH = (nowMs >= dstStart && nowMs < dstEnd) ? -4 : -5;
+        var shifted = new Date(nowMs + offsetH*3600000);
+        return { y:shifted.getUTCFullYear(), m:shifted.getUTCMonth(), d:shifted.getUTCDate(),
+                 h:shifted.getUTCHours(), min:shifted.getUTCMinutes(), sec:shifted.getUTCSeconds() };
+      }
+      function addDays(p, n){ /* calendar arithmetic on {y,m,d} */
+        var d = new Date(Date.UTC(p.y, p.m, p.d + n));
+        return { y:d.getUTCFullYear(), m:d.getUTCMonth(), d:d.getUTCDate() };
+      }
+      function todayParts(nowMs){ /* the active game day, per 5 AM ET rollover */
+        var et = etPartsAt(nowMs == null ? Date.now() : nowMs);
+        var day = { y:et.y, m:et.m, d:et.d };
+        return et.h < ROLLOVER_HOUR ? addDays(day, -1) : day;
+      }
+      function etWallToUtc(y, m, d, hour){ /* instant of an ET wall-clock time */
+        var target = Date.UTC(y, m, d, hour, 0, 0), guess = target, i, p, diff;
+        for(i=0;i<3;i++){
+          p = etPartsAt(guess);
+          diff = target - Date.UTC(p.y, p.m, p.d, p.h, p.min, p.sec);
+          if(!diff) break;
+          guess += diff;
+        }
+        return guess;
+      }
+      function nextRolloverMs(nowMs){ /* next 5:00 AM ET strictly after now */
+        var now = nowMs == null ? Date.now() : nowMs;
+        var et = etPartsAt(now);
+        var targetDay = { y:et.y, m:et.m, d:et.d };
+        if(et.h >= ROLLOVER_HOUR) targetDay = addDays(targetDay, 1);
+        return etWallToUtc(targetDay.y, targetDay.m, targetDay.d, ROLLOVER_HOUR);
+      }
+      function msToNextDaily(nowMs){
+        var now = nowMs == null ? Date.now() : nowMs;
+        return Math.max(0, nextRolloverMs(now) - now);
       }
       function dateKey(p){
         return p.y + "-" + String(p.m+1).padStart(2,"0") + "-" + String(p.d).padStart(2,"0");
@@ -870,13 +933,21 @@
         }
       }catch(e){ /* storage unavailable: play in-memory */ }
 
+      var uiReady = false; /* board/keyboard exist; safe to re-render on rollover */
       function rollDailyIfNeeded(){
         var p = todayParts(), key = dateKey(p);
         if(state.dailyDate !== key){
           state.dailyDate = key;
           state.daily = freshGame(dailyIndex(p));
-          if(state.mode === "daily") renderAll();
           save();
+          if(uiReady){
+            closeModals(); /* a result dialog belongs to the previous day */
+            if(state.mode === "daily"){
+              renderAll();
+              toast("New daily word is here — fresh word daily at 5:00 AM ET", 3200);
+            }
+            updateCountdown();
+          }
         }
       }
       rollDailyIfNeeded();
@@ -1030,7 +1101,7 @@
         box.className="actions on";
         if(state.mode==="daily"){
           var line=document.createElement("div"); line.className="countline";
-          line.innerHTML="Next daily word in <span class='countdown' data-countdown>—</span>";
+          line.innerHTML="Next daily word at 5:00 AM ET, in <span class='countdown' data-countdown>—</span>";
           box.appendChild(line);
         }
         box.appendChild(actionBtn("Share result","btn primary",shareResult));
@@ -1068,6 +1139,7 @@
       var locked=false;
       function pressKey(key){
         if(locked || anyModalOpen()) return;
+        rollDailyIfNeeded(); /* never type into yesterday's word after 5 AM ET */
         var g=game();
         if(g.status!=="playing") return;
         if(key==="ENTER"){ submitGuess(); return; }
@@ -1151,9 +1223,7 @@
         g.counted=true; s.lastCountedDate=key; s.played++;
         if(g.status==="won"){
           s.wins++; s.dist[g.guesses.length-1]++;
-          var p=todayParts();
-          var yesterday=dateKey({y:p.y,m:p.m,d:p.d-1} && (function(){var d=new Date(p.y,p.m,p.d-1);
-            return {y:d.getFullYear(),m:d.getMonth(),d:d.getDate()};})());
+          var yesterday=dateKey(addDays(todayParts(),-1));
           s.streak = (s.lastWinDate===yesterday) ? s.streak+1 : 1;
           s.lastWinDate=key;
           s.maxStreak=Math.max(s.maxStreak,s.streak);
@@ -1162,9 +1232,8 @@
         }
       }
       function effectiveStreak(){
-        var s=state.stats, p=todayParts();
-        var y=new Date(p.y,p.m,p.d-1);
-        var yesterday=dateKey({y:y.getFullYear(),m:y.getMonth(),d:y.getDate()});
+        var s=state.stats;
+        var yesterday=dateKey(addDays(todayParts(),-1));
         return (s.lastWinDate===state.dailyDate || s.lastWinDate===yesterday) ? s.streak : 0;
       }
 
@@ -1320,27 +1389,30 @@
         else if(/^[a-zA-Z]$/.test(e.key) && !e.repeat) pressKey(e.key.toUpperCase());
       });
 
-      /* ---------- countdown to next daily ---------- */
-      function msToMidnight(){
-        var now=new Date();
-        var next=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,0,0,0,0);
-        return next-now;
-      }
+      /* ---------- countdown to next daily (5:00 AM ET) ---------- */
       function fmtCountdown(ms){
         var s=Math.max(0,Math.floor(ms/1000));
         var h=Math.floor(s/3600), m=Math.floor(s%3600/60), sec=s%60;
         return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(sec).padStart(2,"0");
       }
       function updateCountdown(){
-        var txt=fmtCountdown(msToMidnight());
+        var txt=fmtCountdown(msToNextDaily());
         document.querySelectorAll("[data-countdown]").forEach(function(el){ el.textContent=txt; });
         var line=$("countdownLine");
-        if(line) line.innerHTML="Next daily word in <span class='countdown'>"+txt+"</span>";
+        if(line) line.innerHTML="Next daily word at 5:00 AM ET, in <span class='countdown'>"+txt+"</span>";
       }
-      setInterval(function(){ updateCountdown(); rollDailyIfNeeded(); },1000);
+      /* Roll over live if the page stays open across 5:00 AM ET; the
+         visibility/focus checks cover background tabs where timers throttle. */
+      setInterval(function(){ rollDailyIfNeeded(); updateCountdown(); },1000);
+      document.addEventListener("visibilitychange",function(){
+        if(!document.hidden){ rollDailyIfNeeded(); updateCountdown(); }
+      });
+      window.addEventListener("focus",function(){ rollDailyIfNeeded(); updateCountdown(); });
 
       /* ---------- init ---------- */
       applySettings();
+      uiReady = true;
+      rollDailyIfNeeded();
       renderAll();
       updateCountdown();
       save();
