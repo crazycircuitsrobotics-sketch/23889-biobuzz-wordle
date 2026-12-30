@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <link rel="icon" href="data:," />
+    <link rel="icon" type="image/png" href="logo.png" />
     <title>BIOBUZZ Wordle</title>
     <style>
       button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
@@ -50,7 +50,7 @@
       /* header */
       .topbar{display:flex;align-items:center;justify-content:space-between;gap:10px}
       .credit{display:flex;align-items:center;gap:8px;font-size:.8rem;font-weight:700;letter-spacing:.01em;color:var(--muted);white-space:nowrap}
-      .credit svg{flex:0 0 auto}
+      .credit img{height:30px;width:auto;flex:0 0 auto}
       h1.gametitle{text-align:center;margin:10px 0 0;font-size:clamp(1.7rem,7vw,2.15rem);font-weight:900;letter-spacing:.04em;line-height:1.05}
       h1.gametitle .buzz{color:var(--honey-deep)}
       h1.gametitle .wordle{font-weight:800;color:var(--muted);letter-spacing:.14em;font-size:.62em;text-transform:uppercase;vertical-align:.18em;margin-left:.35em}
@@ -194,14 +194,7 @@
     <div class="wrap">
       <header class="topbar">
         <div class="credit">
-          <svg width="30" height="30" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-            <ellipse cx="17" cy="14" rx="10" ry="6" fill="#bcd7ea" opacity=".85" transform="rotate(-24 17 14)"/>
-            <ellipse cx="31" cy="13" rx="9" ry="5.5" fill="#d6e8f4" opacity=".9" transform="rotate(20 31 13)"/>
-            <ellipse cx="24" cy="29" rx="15" ry="12" fill="#e8ac3a"/>
-            <path d="M17 18.5 q-3 10.5 0 21" stroke="#2b2118" stroke-width="5" fill="none" stroke-linecap="round"/>
-            <path d="M27 17.5 q-3.5 11.5 0 23" stroke="#2b2118" stroke-width="5" fill="none" stroke-linecap="round"/>
-            <circle cx="36" cy="26" r="1.8" fill="#2b2118"/>
-          </svg>
+          <img src="logo.png" alt="Crazy Circuits #23889 logo">
           <span>Made by Crazy Circuits 23889</span>
         </div>
         <nav class="iconrow" aria-label="Game options">
