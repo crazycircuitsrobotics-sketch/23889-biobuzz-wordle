@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
-    <link rel="icon" type="image/png" href="logo.png" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23000'/><g fill='none' stroke='%23facc15' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'><path d='M32 8l20 12v24L32 56 12 44V20z'/><text x='32' y='41' text-anchor='middle' font-family='monospace' font-size='24' font-weight='900' fill='%23facc15' stroke='none'>B</text></g></svg>">
     <title>BIOBUZZ Wordle</title>
     <style>
       button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
@@ -201,7 +201,7 @@
     <div class="wrap">
       <header class="topbar">
         <div class="credit">
-          <span>Made by Crazy Circuits 23889</span>
+          <span>Made by Crazy Circuits #23889</span>
         </div>
         <nav class="iconrow" aria-label="Game options">
           <button class="iconbtn" id="helpBtn" type="button" aria-label="How to play">?</button>
@@ -246,7 +246,7 @@
 
       <footer>
         BIOBUZZ Wordle · a student-made word game from Crazy Circuits #23889, not an official FIRST publication.<br>
-        <span class="fcredit">Made by Crazy Circuits 23889</span>
+        <span class="fcredit">Made by Crazy Circuits #23889</span>
       </footer>
     </div>
 
@@ -376,11 +376,11 @@
         ["ROUTES","Autonomous","Paths a robot follows without a driver"],
         ["AIMING","Scoring","Lining a shooter up with its target"],
         ["POINTS","Scoring","Units that decide who wins a match"],
-        ["MOSAIC","FTC history","Pixel pattern from the CENTERSTAGE season"],
-        ["PIXELS","FTC history","Game elements from the CENTERSTAGE season"],
-        ["SAMPLE","FTC history","Game element from the INTO THE DEEP season"],
-        ["BASKET","FTC history","Scoring container from INTO THE DEEP"],
-        ["ASCENT","FTC history","Endgame climb in INTO THE DEEP"],
+        ["MOSAIC","BIOBUZZ","A pattern of many small pieces — like POLLEN and NECTAR on the field"],
+        ["PIXELS","BIOBUZZ","Tiny dots that make up a camera image — vision sees the field in these"],
+        ["SAMPLE","BIOBUZZ","A small example you test with before committing to a design"],
+        ["BASKET","BIOBUZZ","A container that collects game elements"],
+        ["ASCENT","BIOBUZZ","Climbing upward — plan your endgame rise carefully"],
         ["GLYPHS","FTC history","Game elements from the RELIC RECOVERY season"],
         ["BEACON","FTC history","Field element teams claimed in VELOCITY VORTEX"],
         ["SILVER","FTC history","One mineral color in ROVER RUCKUS"],
@@ -1262,7 +1262,7 @@ function ccQueueCp(activity, eventId, detail){
         var grid=g.guesses.map(function(guess){
           return evaluate(guess,ans).map(function(s){return squares[s];}).join("");
         }).join("\n");
-        return head+"\n"+grid+"\nMade by Crazy Circuits 23889";
+        return head+"\n"+grid+"\nMade by Crazy Circuits #23889";
       }
       function shareResult(){
         var g=game();
